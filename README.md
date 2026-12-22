@@ -254,6 +254,10 @@ make -j            # seconds. Seven C files, a compiler and OpenMP
 make test          # under a minute
 ```
 
+On Windows, first set up the [MSYS2 MinGW64 toolchain](#windows-msys2mingw64)
+below; these commands require its compiler and Unix shell utilities, not just
+`make.exe` on PowerShell's `PATH`.
+
 It ends like this, or it failed:
 
 ```
@@ -317,6 +321,64 @@ Seconds. The only dependencies are a C99 compiler, libm and OpenMP. CMake works 
 
 ```bash
 cmake -B build && cmake --build build -j && ctest --test-dir build
+```
+
+#### Windows (MSYS2/MinGW64)
+
+Use MSYS2's native Windows MinGW64 GCC toolchain. Installing GNU make alone is
+not enough: the Makefile also uses a Unix shell and utilities such as `cmp`.
+If Scoop is already installed, install MSYS2 from PowerShell:
+
+```powershell
+scoop install msys2
+```
+
+Alternatively, install MSYS2 from [msys2.org](https://www.msys2.org/). Open the
+**MSYS2 MinGW x64** shell, not the plain MSYS shell, and update its packages:
+
+```bash
+pacman -Syu
+```
+
+If the update asks you to close the shell, reopen the MinGW x64 shell and run
+`pacman -Syu` again. Then install the build and test dependencies:
+
+```bash
+pacman -S --needed make diffutils mingw-w64-x86_64-gcc mingw-w64-x86_64-libgomp python
+```
+
+`mingw-w64-x86_64-libgomp` supplies OpenMP, including the static library required
+by the Windows Makefile. `diffutils` supplies `cmp`, used to track compiler flags.
+Python runs the suite's script-based checks; no model checkpoint is needed.
+
+In that shell, change to your checkout and build and test:
+
+```bash
+cd "/c/path/to/kimi-k3-in-c"
+make -j4 && make test
+```
+
+For a Scoop installation, you can instead run the same build directly from
+PowerShell **in the project directory**:
+
+```powershell
+$env:MSYSTEM = 'MINGW64'
+$env:CHERE_INVOKING = '1'
+& "$HOME\scoop\apps\msys2\current\usr\bin\bash.exe" --login -c 'make -j4 && make test'
+if ($LASTEXITCODE -ne 0) { throw 'Build or tests failed' }
+```
+
+`MSYSTEM` selects the MinGW64 compiler and libraries; `CHERE_INVOKING` keeps the
+current project directory when the login shell starts. With a non-Scoop install,
+replace the Bash path with your installation's `usr\bin\bash.exe`.
+
+A successful suite ends with `ALL WEIGHTLESS TESTS PASSED`. Tests requiring the
+released tokenizer vocabulary are skipped when it is absent, and some
+platform-specific checks are skipped on Windows. The resulting executable runs
+directly from PowerShell, without the MSYS2 shell:
+
+```powershell
+.\bin\k3.exe --version
 ```
 
 ### Step 3. verify before downloading anything
